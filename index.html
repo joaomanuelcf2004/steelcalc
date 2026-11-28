@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SteelCalc — Verificação de perfis de aço · ABNT NBR 8800:2024</title>
+<meta name="description" content="SteelCalc: verificação de barras de aço isoladas segundo a ABNT NBR 8800:2024 (tração, compressão, flexão, cortante e esforços combinados). Gratuito, roda no navegador.">
+<link rel="icon" type="image/png" href="steelcalc.png">
+<style>
+:root{
+  --primary:#2C3E50; --info:#3498DB; --success:#18BC9C; --warning:#F39C12; --danger:#E74C3C;
+  --ok:#27AE60; --nok:#E74C3C; --aviso:#E67E22; --muted:#7F8C8D; --bg:#F4F6F8; --card:#fff;
+  --borda:#D5DBE1; --texto:#1F2D3A;
+  --fonte:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:"Cascadia Mono",Consolas,"Courier New",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:var(--fonte);color:var(--texto);background:var(--bg)}
+button,select,input{font:inherit}
+.oculto{display:none!important}
+
+/* ---------- carregamento ---------- */
+#carregando{position:fixed;inset:0;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:50;gap:14px;text-align:center;padding:20px}
+.spinner{width:42px;height:42px;border:4px solid #e3e8ed;border-top-color:var(--info);border-radius:50%;animation:gira 1s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}
+#carregando small{color:var(--muted);max-width:420px}
+
+/* ---------- tela inicial ---------- */
+#home{max-width:1100px;margin:0 auto;padding:24px 20px 40px}
+.titulo{text-align:center}
+.titulo img{width:84px;height:84px}
+.titulo h1{font-size:clamp(32px,5vw,46px);margin:6px 0 0;color:var(--primary);letter-spacing:-.5px}
+.titulo .sub{color:var(--muted);font-size:17px;margin:4px 0}
+.titulo .versao{color:var(--warning);font-size:14px}
+.caixa{background:var(--card);border:1px solid var(--borda);border-radius:10px;padding:14px 18px;margin:18px 0}
+.caixa h2{font-size:15px;margin:0 0 6px;color:var(--muted);font-weight:600}
+.caixa p{margin:0;line-height:1.5}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--borda);border-radius:10px;padding:16px 12px;text-align:center;display:flex;flex-direction:column;gap:4px;cursor:pointer;transition:transform .1s,box-shadow .1s}
+.card:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.card .ic{font-size:44px;line-height:1.1}
+.card b{font-size:15px}
+.card small{color:var(--muted);white-space:pre-line;font-size:12px}
+.card button{margin-top:auto;border:1px solid currentColor;background:#fff;border-radius:6px;padding:6px;cursor:pointer}
+.rodape{text-align:center;color:var(--muted);font-size:12.5px;margin-top:26px;line-height:1.6}
+
+/* ---------- workspace ---------- */
+#ws{display:flex;flex-direction:column;height:100vh}
+.topo{background:var(--primary);color:#fff;display:flex;align-items:center;gap:12px;padding:8px 12px;flex-wrap:wrap}
+.topo h2{font-size:17px;margin:0;flex:1;min-width:150px}
+.btn{border:1px solid rgba(255,255,255,.6);background:transparent;color:#fff;padding:6px 12px;border-radius:6px;cursor:pointer;white-space:nowrap}
+.btn:hover{background:rgba(255,255,255,.12)}
+.paineis{flex:1;display:grid;grid-template-columns:var(--c1,34%) 6px var(--c2,22%) 6px 1fr;min-height:0;padding:8px;gap:0}
+.divisor{cursor:col-resize;background:transparent;position:relative}
+.divisor::after{content:"";position:absolute;left:2px;top:30%;bottom:30%;width:2px;background:var(--borda);border-radius:2px}
+.divisor:hover::after{background:var(--info)}
+.painel{background:var(--card);border:1px solid var(--borda);border-radius:8px;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+#entradas{overflow:auto;padding:12px;flex:1}
+.linha-sel{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;margin-bottom:6px}
+.linha-sel label{font-weight:600;font-size:14px}
+select,input[type=text]{width:100%;padding:6px 8px;border:1px solid var(--borda);border-radius:6px;background:#fff;min-width:0}
+input[type=text]:focus,select:focus{outline:2px solid #bcdcf5;border-color:var(--info)}
+.trava{display:flex;align-items:center;gap:8px;font-size:13.5px;margin:6px 0 2px}
+#statusBitola{font-size:12px;white-space:pre-line;margin:2px 0 6px}
+fieldset{border:1px solid var(--cor,#ccc);border-radius:8px;margin:10px 0;padding:8px 10px 10px}
+legend{color:var(--cor);font-weight:600;font-size:14px;padding:0 6px}
+.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:8px 12px}
+.campo label{display:flex;justify-content:space-between;gap:6px;font-size:12.8px;margin-bottom:2px}
+.campo label .v{font-size:11.5px;white-space:nowrap}
+.campo input.ok{border-color:#8fd3a8}
+.campo input.erro{border-color:var(--nok);background:#fff5f4}
+.campo input.aviso{border-color:var(--aviso);background:#fff8ef}
+.campo input[readonly]{background:#f1f3f5;color:#555}
+.v.ok{color:var(--ok)} .v.erro{color:var(--nok)} .v.aviso{color:var(--aviso)}
+.nota{font-size:12px;color:var(--muted);margin-top:4px}
+.acao{padding:10px;border-top:1px solid var(--borda)}
+#btnCalcular{width:100%;background:var(--success);color:#fff;border:0;border-radius:6px;padding:12px;font-weight:700;font-size:15px;cursor:pointer}
+#btnCalcular:hover{filter:brightness(.95)}
+.painel h3{margin:0;padding:8px 12px;font-size:14px;color:var(--info);border-bottom:1px solid var(--borda)}
+#desenho{flex:1;display:flex;align-items:center;justify-content:center;padding:8px;min-height:180px}
+#desenho svg{width:100%;height:100%;max-height:520px}
+.abas{display:flex;border-bottom:1px solid var(--borda)}
+.abas button{border:0;background:#34495E;color:#fff;padding:8px 14px;cursor:pointer}
+.abas button.ativa{background:#fff;color:var(--texto);font-weight:600}
+.aba{flex:1;overflow:auto;min-height:0}
+#relatorio{margin:0;padding:10px 12px;font-family:var(--mono);font-size:13px;line-height:1.35;white-space:pre-wrap;word-break:break-word}
+#relatorio .t{font-weight:700;font-size:14.5px}
+#relatorio .ok{color:var(--ok);font-weight:700}
+#relatorio .nok{color:var(--nok);font-weight:700}
+#relatorio .aviso{color:var(--aviso)}
+#relatorio .sep{color:#999}
+#vazio{color:var(--muted);padding:20px;font-family:var(--fonte)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:6px 8px;border-bottom:1px solid #e6e9ec;text-align:left}
+th{background:#f4f6f8;position:sticky;top:0}
+tr.nok td{color:var(--nok)} tr.ok td.st{color:var(--ok);font-weight:700}
+tbody tr{cursor:pointer} tbody tr:hover{background:#f7fbff}
+.barra-hist{display:flex;gap:8px;padding:8px}
+.barra-hist button{border:1px solid var(--borda);background:#fff;border-radius:6px;padding:5px 10px;cursor:pointer}
+#grafico{padding:10px}
+.status{background:#7f8c8d;color:#fff;font-size:12.5px;padding:4px 12px;display:flex;justify-content:space-between;gap:10px}
+.status.success{background:var(--success)} .status.danger{background:var(--danger)} .status.warning{background:var(--warning)}
+
+/* telas estreitas (celular/tablet): painéis empilhados */
+@media (max-width:900px){
+  #ws{height:auto;min-height:100vh}
+  .paineis{grid-template-columns:1fr!important;gap:10px}
+  .divisor{display:none}
+  #entradas{max-height:none}
+  #desenho{height:260px}
+  .aba{max-height:70vh}
+  .acao{position:sticky;bottom:0;background:#fff;z-index:5}
+  .painel{overflow:visible}
+}
+
+/* ---------- impressão (memorial em PDF) ---------- */
+#memorial{display:none}
+@media print{
+  body{background:#fff}
+  #home,#ws,#carregando,#toast{display:none!important}
+  #memorial{display:block;font-family:var(--fonte)}
+  #memorial h1{font-size:20px;margin:0}
+  #memorial .calc{page-break-before:always}
+  #memorial pre{font-family:var(--mono);font-size:10.5px;white-space:pre-wrap;line-height:1.3}
+  #memorial table{font-size:11px}
+}
+#toast{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);background:#34495E;color:#fff;padding:10px 16px;border-radius:8px;max-width:90vw;z-index:60;box-shadow:0 6px 20px rgba(0,0,0,.2);white-space:pre-line}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:70}
+#modal .m{background:#fff;border-radius:10px;max-width:520px;width:92vw;padding:18px 20px}
+#modal h4{margin:0 0 8px}
+#modal p{white-space:pre-line;margin:0 0 14px;line-height:1.45}
+#modal button{float:right;background:var(--primary);color:#fff;border:0;border-radius:6px;padding:7px 16px;cursor:pointer}
+</style>
+</head>
+<body>
+
+<div id="carregando">
+  <div class="spinner"></div>
+  <b>Carregando o SteelCalc…</b>
+  <small id="msgCarregando">Na primeira vez o navegador baixa o motor de cálculo (Python, cerca de 12 MB). Depois fica guardado e abre mais rápido.</small>
+</div>
+
+<!-- ================= TELA INICIAL ================= -->
+<div id="home" class="oculto">
+  <div class="titulo">
+    <img src="steelcalc_home.png" alt="" onerror="this.remove()">
+    <h1>SteelCalc</h1>
+    <div class="sub">Verificação de perfis de aço · ABNT NBR 8800:2024</div>
+    <div class="versao" id="versao"></div>
+  </div>
+  <div class="caixa">
+    <h2>ℹ️ Sobre o SteelCalc</h2>
+    <p id="descricao"></p>
+  </div>
+  <h2 style="text-align:center;margin:22px 0 4px">Selecione o tipo de perfil</h2>
+  <div class="cards" id="cards"></div>
+  <div class="caixa" style="font-size:14px">
+    <h2>🗄️ Catálogo de perfis</h2>
+    <p id="resumoCat"></p>
+  </div>
+  <div class="rodape">
+    SteelCalc · Universidade Federal do Ceará, Campus Crateús · Grupo FRAMESS<br>
+    Programa registrado no INPI (BR 51 2026 000455-1) · Os cálculos são feitos no seu navegador; nenhum dado é enviado.<br>
+    A ferramenta verifica barras isoladas e não substitui a análise e a responsabilidade do projetista.
+  </div>
+</div>
+
+<!-- ================= AMBIENTE DE DIMENSIONAMENTO ================= -->
+<div id="ws" class="oculto">
+  <div class="topo">
+    <button class="btn" onclick="mostrarHome()">← Início</button>
+    <h2 id="tituloPerfil"></h2>
+    <button class="btn" onclick="imprimirMemorial()" title="Memorial de todos os cálculos da sessão; escolha 'Salvar como PDF'">📄 Memorial (PDF)</button>
+    <button class="btn" onclick="exportarPlanilha()" title="Histórico da sessão em planilha (abre no Excel)">📊 Planilha</button>
+  </div>
+
+  <div class="paineis" id="paineis">
+    <!-- entradas -->
+    <div class="painel">
+      <div id="entradas">
+        <div class="linha-sel">
+          <label for="selEsforco">Verificação:</label><select id="selEsforco"></select>
+          <label for="selBitola">Catálogo:</label><select id="selBitola"></select>
+        </div>
+        <label class="trava"><input type="checkbox" id="chkEditar"> 🔓 Destravar seção</label>
+        <div id="statusBitola"></div>
+        <div id="grupos"></div>
+      </div>
+      <div class="acao"><button id="btnCalcular">▶ CALCULAR <small>(Enter)</small></button></div>
+    </div>
+    <div class="divisor" data-i="1"></div>
+    <!-- desenho -->
+    <div class="painel">
+      <h3>👁️ Seção transversal</h3>
+      <div id="desenho"></div>
+    </div>
+    <div class="divisor" data-i="2"></div>
+    <!-- resultados -->
+    <div class="painel">
+      <div class="abas">
+        <button class="ativa" data-aba="abaRel">📋 Relatório</button>
+        <button data-aba="abaGraf">📊 Gráfico</button>
+        <button data-aba="abaHist">🕘 Histórico</button>
+      </div>
+      <div class="aba" id="abaRel"><pre id="relatorio"><div id="vazio">Preencha os dados e clique em CALCULAR.</div></pre></div>
+      <div class="aba oculto" id="abaGraf"><div id="grafico"></div></div>
+      <div class="aba oculto" id="abaHist">
+        <div class="barra-hist"><button onclick="limparHistorico()">🗑 Limpar histórico</button></div>
+        <table><thead><tr><th>#</th><th>Hora</th><th>Perfil</th><th>Verificação</th><th>Seção</th><th>Taxa</th><th>Status</th></tr></thead><tbody id="tbHist"></tbody></table>
+      </div>
+    </div>
+  </div>
+  <div class="status" id="status"><span id="statusMsg">Pronto</span><span id="relogio"></span></div>
+</div>
+
+<div id="memorial"></div>
+<div id="toast" class="oculto"></div>
+<div id="modal" class="oculto"><div class="m"><h4 id="modalTit"></h4><p id="modalTxt"></p><button onclick="fecharModal()">OK</button></div></div>
+
+<script src="pyodide/pyodide.js"></script>
+<script>
+"use strict";
+// ======================================================================
+// Motor de cálculo: Python (Pyodide) rodando no navegador
+// ======================================================================
+let PY = null, WEB = null, INFO = null;
+const PERSONALIZADO = "Personalizado";
+const CAMPOS_PROJETO = new Set(["An", "l_con"]);
+const DRAW_KEYS = new Set(["d","bf","tf","tw","h","D","b","b1","b2","t"]);
+
+async function iniciar(){
+  try{
+    PY = await loadPyodide({indexURL: "pyodide/"});
+    for (const nome of ["steelcalc_core.py", "steelcalc_web.py"]) {
+      const r = await fetch(nome + "?v=" + Date.now());
+      if (!r.ok) throw new Error("Não foi possível carregar " + nome);
+      PY.FS.writeFile(nome, await r.text());
+    }
+    WEB = PY.pyimport("steelcalc_web");
+    INFO = JSON.parse(WEB.info());
+    montarHome();
+    document.getElementById("carregando").classList.add("oculto");
+    mostrarHome();
+  }catch(e){
+    document.getElementById("msgCarregando").textContent =
+      "Erro ao carregar o motor de cálculo: " + e.message +
+      ". Verifique a conexão e recarregue a página.";
+    console.error(e);
+  }
+}
+const py = (fn, ...a) => JSON.parse(WEB[fn](...a));
+
+// ======================================================================
+// Estado (como no programa desktop: a TELA é a fonte única dos dados)
+// ======================================================================
+const estados = {};
+let perfil = "", campos = {}, grupoDef = null;
+const historico = [];
+function est(p = perfil){
+  return estados[p] ??= {valores:{}, esforco:"", bitola:"", base:"",
+                         bitola_vals:{}, escolhas_vals:{}, derivados:[], b1:true};
+}
+
+// ======================================================================
+// Tela inicial
+// ======================================================================
+const CORES = {primary:"#2C3E50", info:"#3498DB", success:"#18BC9C", warning:"#F39C12", danger:"#E74C3C"};
+function montarHome(){
+  document.getElementById("versao").textContent = "Versão " + INFO.versao + " (web)";
+  document.getElementById("descricao").textContent = INFO.descricao;
+  document.getElementById("resumoCat").textContent =
+    "Catálogo interno: " + INFO.resumo_catalogo + ". Escolha a bitola na lista \"Catálogo\" ou digite as propriedades (Personalizado).";
+  const box = document.getElementById("cards");
+  box.innerHTML = "";
+  for (const p of INFO.perfis){
+    const c = document.createElement("div");
+    c.className = "card"; c.style.color = CORES[p.cor];
+    c.innerHTML = `<div class="ic">${p.icone}</div><b style="color:var(--texto)">${p.nome}</b>
+      <small>${p.sub}</small><button style="color:${CORES[p.cor]}">Selecionar →</button>`;
+    c.onclick = () => mostrarWorkspace(p.nome);
+    box.appendChild(c);
+  }
+}
+function mostrarHome(){
+  salvarTela();
+  document.getElementById("ws").classList.add("oculto");
+  document.getElementById("home").classList.remove("oculto");
+  document.title = "SteelCalc — Verificação de perfis de aço · ABNT NBR 8800:2024";
+  window.scrollTo(0, 0);
+}
+
+// ======================================================================
+// Ambiente de dimensionamento
+// ======================================================================
+const selEsf = document.getElementById("selEsforco");
+const selBit = document.getElementById("selBitola");
+const chkEd  = document.getElementById("chkEditar");
+
+function mostrarWorkspace(nome){
+  salvarTela();
+  perfil = nome;
+  document.getElementById("home").classList.add("oculto");
+  document.getElementById("ws").classList.remove("oculto");
+  document.getElementById("tituloPerfil").textContent = "Perfil: " + nome;
+  document.title = "SteelCalc — " + nome;
+  window.scrollTo(0, 0);
+  const e = est();
+  const ops = INFO.esforcos[nome];
+  selEsf.innerHTML = ops.map(o => `<option>${o}</option>`).join("");
+  selEsf.value = ops.includes(e.esforco) ? e.esforco : ops[0];
+  const bits = [PERSONALIZADO, ...(INFO.catalogo[nome] || [])];
+  selBit.innerHTML = bits.map(b => `<option>${b}</option>`).join("");
+  selBit.value = e.bitola || PERSONALIZADO;
+  montarCampos(false);
+  document.getElementById("relatorio").innerHTML = '<div id="vazio">Preencha os dados e clique em CALCULAR.</div>';
+  status("Perfil selecionado: " + nome);
+}
+
+selEsf.onchange = () => montarCampos(true);
+selBit.onchange = () => carregarBitola(selBit.value);
+chkEd.onchange  = alternarEdicao;
+
+const GRUPOS = [
+  ["esforcos",  "💥 Esforços solicitantes",     "#E74C3C"],
+  ["material",  "⚙️ Material e combinações",     "#F39C12"],
+  ["geometria", "📏 Comprimentos / geometria",   "#3498DB"],
+  ["secao",     "📐 Seção transversal",          "#18BC9C"],
+];
+
+function montarCampos(salvar){
+  if (salvar) salvarTela();
+  const e = est();
+  e.esforco = selEsf.value;
+  grupoDef = py("definicao", perfil, e.esforco);
+  campos = {};
+  const cont = document.getElementById("grupos");
+  cont.innerHTML = "";
+  for (const [g, titulo, cor] of GRUPOS){
+    const lista = grupoDef[g];
+    if (!lista || !lista.length) continue;
+    const fs = document.createElement("fieldset");
+    fs.style.setProperty("--cor", cor);
+    fs.innerHTML = `<legend>${titulo}</legend>`;
+    if (g === "material") fs.appendChild(listasMaterial());
+    const grade = document.createElement("div");
+    grade.className = "grade";
+    for (const f of lista) grade.appendChild(criarCampo(f));
+    fs.appendChild(grade);
+    if (g === "geometria" && e.esforco.includes("Combinados")){
+      const d = document.createElement("div");
+      d.innerHTML = `<label class="trava"><input type="checkbox" id="chkB1" ${e.b1 ? "checked" : ""}>
+        Amplificar momentos por B1 (Anexo C)</label>
+        <div class="nota">Comprimento real da barra e Cm = 1,0. Desmarque se os momentos já vêm de análise de 2ª ordem.</div>`;
+      d.querySelector("input").onchange = ev => { e.b1 = ev.target.checked; };
+      fs.appendChild(d);
+    }
+    cont.appendChild(fs);
+  }
+  sincronizarListas();
+  aplicarTrava();
+  atualizarStatusBitola();
+  desenhar();
+}
+
+function criarCampo(f){
+  const e = est();
+  const div = document.createElement("div");
+  div.className = "campo";
+  const id = "f_" + f.chave;
+  if (f.opcoes){
+    div.innerHTML = `<label for="${id}">${f.rotulo}</label><select id="${id}"></select>`;
+    const s = div.querySelector("select");
+    s.innerHTML = f.opcoes.map(o => `<option>${o}</option>`).join("");
+    const ini = e.valores[f.chave];
+    s.value = f.opcoes.includes(ini) ? ini : f.padrao;
+    s.onchange = () => { salvarTela(); atualizarStatusBitola(); };
+    campos[f.chave] = {el: s, rotulo: f.rotulo, lista: true};
+    return div;
+  }
+  div.innerHTML = `<label for="${id}"><span>${f.rotulo}</span><span class="v"></span></label>
+    <input type="text" id="${id}" inputmode="decimal" autocomplete="off">`;
+  const inp = div.querySelector("input");
+  inp.value = e.valores[f.chave] ?? f.padrao;
+  campos[f.chave] = {el: inp, rotulo: f.rotulo, lista: false, v: div.querySelector(".v")};
+  inp.addEventListener("input", () => {
+    validarCampo(f.chave);
+    if (["fy","fu","ga1","ga2"].includes(f.chave)) sincronizarListas();
+    atualizarStatusBitola();
+    if (DRAW_KEYS.has(f.chave)) desenhar();
+  });
+  validarCampo(f.chave);
+  return div;
+}
+
+function validarCampo(k){
+  const c = campos[k];
+  if (!c || c.lista) return true;
+  const r = py("validar", k, c.el.value);
+  c.el.classList.remove("ok", "erro", "aviso");
+  c.v.className = "v";
+  if (r.valido && r.aviso){ c.el.classList.add("aviso"); c.v.classList.add("aviso"); c.v.textContent = r.aviso; }
+  else if (r.valido){ c.el.classList.add("ok"); c.v.classList.add("ok"); c.v.textContent = "✓"; }
+  else { c.el.classList.add("erro"); c.v.classList.add("erro"); c.v.textContent = r.mensagem; }
+  return r.valido;
+}
+
+// ---- listas de aço e combinação (Tabela 3) ----
+function listasMaterial(){
+  const d = document.createElement("div");
+  d.className = "linha-sel";
+  d.innerHTML = `<label>Aço:</label><select id="selAco"></select><label>Combinação:</label><select id="selComb"></select>`;
+  const sa = d.querySelector("#selAco"), sc = d.querySelector("#selComb");
+  sa.innerHTML = Object.keys(INFO.acos).map(n => `<option>${n}</option>`).join("");
+  sc.innerHTML = Object.keys(INFO.combinacoes).map(n => `<option>${n}</option>`).join("");
+  sa.onchange = () => { const v = INFO.acos[sa.value]; if (v) for (const k of ["fy","fu"]) definirCampo(k, v[k]); };
+  sc.onchange = () => { const v = INFO.combinacoes[sc.value]; if (v) for (const k of ["ga1","ga2"]) definirCampo(k, v[k]); };
+  return d;
+}
+const mesmoValor = (a, b) => {
+  const fa = parseFloat(String(a).trim().replace(",", ".")), fb = parseFloat(String(b).trim().replace(",", "."));
+  return (isNaN(fa) || isNaN(fb)) ? String(a).trim() === String(b).trim() : Math.abs(fa - fb) <= 1e-9 * Math.max(Math.abs(fa), Math.abs(fb), 1e-12);
+};
+function sincronizarListas(){
+  const casa = (db, chaves) => {
+    for (const [nome, v] of Object.entries(db))
+      if (v && chaves.every(k => campos[k] && mesmoValor(campos[k].el.value, v[k]))) return nome;
+    return PERSONALIZADO;
+  };
+  const sa = document.getElementById("selAco"), sc = document.getElementById("selComb");
+  if (sa) sa.value = casa(INFO.acos, ["fy","fu"]);
+  if (sc) sc.value = casa(INFO.combinacoes, ["ga1","ga2"]);
+}
+function definirCampo(k, txt){
+  if (!campos[k]) return;
+  campos[k].el.value = txt;
+  validarCampo(k);
+  salvarTela();
+  if (DRAW_KEYS.has(k)) desenhar();
+}
+
+function salvarTela(){
+  if (!perfil) return;
+  const v = est().valores;
+  for (const [k, c] of Object.entries(campos)) v[k] = c.el.value;
+}
+
+// ---- catálogo e trava da seção (igual ao desktop) ----
+function carregarBitola(nome){
+  const e = est();
+  if (nome === PERSONALIZADO){
+    if (!chkEd.checked){ chkEd.checked = true; alternarEdicao(); }
+    return true;
+  }
+  const r = py("carregar_bitola", perfil, nome, JSON.stringify(Object.keys(campos)));
+  if (r.erro){ status(r.erro, "danger"); selBit.value = e.bitola || PERSONALIZADO; return false; }
+  Object.assign(e.valores, r.valores, r.escolhas);
+  for (const [k, txt] of Object.entries(r.valores)) if (campos[k] && !campos[k].lista){ campos[k].el.value = txt; validarCampo(k); }
+  for (const [k, txt] of Object.entries(r.escolhas)) if (campos[k] && campos[k].lista) campos[k].el.value = txt;
+  e.bitola = nome; e.base = ""; e.bitola_vals = {...r.valores}; e.escolhas_vals = {...r.escolhas}; e.derivados = r.derivados;
+  selBit.value = nome;
+  salvarTela(); aplicarTrava(); atualizarStatusBitola(); desenhar();
+  status("Bitola carregada (seção travada): " + nome);
+  return true;
+}
+function aplicarTrava(){
+  const e = est(), trav = !!e.bitola;
+  for (const [k, c] of Object.entries(campos)){
+    if (c.lista) c.el.disabled = trav && k in e.escolhas_vals;
+    else c.el.readOnly = trav && k in e.bitola_vals && !CAMPOS_PROJETO.has(k);
+  }
+  chkEd.checked = !trav;
+  chkEd.disabled = !(trav || e.base);
+}
+function editados(){
+  const e = est(), ed = [];
+  for (const [k, ref] of Object.entries(e.bitola_vals)){
+    if (CAMPOS_PROJETO.has(k)) continue;
+    const atual = campos[k] ? campos[k].el.value : (e.valores[k] ?? ref);
+    if (!mesmoValor(atual, ref)) ed.push(k);
+  }
+  for (const [k, ref] of Object.entries(e.escolhas_vals)){
+    const atual = campos[k] ? campos[k].el.value : (e.valores[k] ?? ref);
+    if (String(atual) !== String(ref)) ed.push(k);
+  }
+  return ed;
+}
+function rotuloBitola(){
+  const e = est();
+  if (e.bitola) return e.bitola;
+  if (e.base){ const ed = editados(); return ed.length ? `${PERSONALIZADO} (base: ${e.base}; alterado: ${ed.join(", ")})` : `${PERSONALIZADO} (base: ${e.base})`; }
+  return PERSONALIZADO;
+}
+function atualizarStatusBitola(){
+  const e = est(), el = document.getElementById("statusBitola");
+  let txt, cor;
+  if (e.bitola){
+    txt = `🔒 Catálogo: ${e.bitola} — dados da seção travados. Marque “Destravar seção” para editar (vira Personalizado).`;
+    cor = "var(--ok)";
+    const der = e.derivados.filter(([k]) => campos[k]).map(([, m]) => m);
+    if (der.length) txt += "\nCompletados: " + der.join(", ");
+    const secao = (grupoDef?.secao || []).filter(f => !f.opcoes).map(f => f.chave);
+    const falt = secao.filter(k => !(k in e.bitola_vals) && !CAMPOS_PROJETO.has(k));
+    if (falt.length){ txt += "\nNão encontrados no catálogo (livres para digitar): " + falt.join(", "); cor = "var(--aviso)"; }
+  } else if (e.base){
+    const ed = editados();
+    txt = `✎ Perfil Personalizado (base: ${e.base})` + (ed.length ? ` — alterado: ${ed.join(", ")}.` : " — ainda sem alterações.") +
+          "\nO cálculo usa os valores da tela. Desmarque para voltar ao catálogo.";
+    cor = "var(--aviso)";
+  } else { txt = "✎ Perfil Personalizado — dados digitados; o cálculo usa os valores da tela."; cor = "var(--muted)"; }
+  el.textContent = txt; el.style.color = cor;
+}
+function alternarEdicao(){
+  const e = est();
+  if (chkEd.checked){
+    if (e.bitola){ e.base = e.bitola; e.bitola = ""; }
+    selBit.value = PERSONALIZADO;
+    aplicarTrava(); atualizarStatusBitola();
+    status("Perfil Personalizado" + (e.base ? " a partir de " + e.base : "") + " — seção liberada para edição", "warning");
+    return;
+  }
+  if (!e.base){ chkEd.checked = true; return; }
+  const ed = editados();
+  if (ed.length && !confirm(`Voltar aos valores do catálogo de ${e.base}?\n\nAs alterações em ${ed.join(", ")} serão descartadas.`)){ chkEd.checked = true; return; }
+  carregarBitola(e.base);
+}
+
+// ======================================================================
+// Cálculo
+// ======================================================================
+document.getElementById("btnCalcular").onclick = calcular;
+document.addEventListener("keydown", ev => {
+  if (ev.key === "Enter" && !document.getElementById("ws").classList.contains("oculto")
+      && document.getElementById("modal").classList.contains("oculto")
+      && ev.target.tagName !== "BUTTON"){ ev.preventDefault(); calcular(); }
+});
+
+let fyAvisado = null;
+function calcular(){
+  salvarTela();
+  const e = est();
+  const entradas = {}, escolhas = {}, rotulos = {};
+  for (const [k, c] of Object.entries(campos)){
+    (c.lista ? escolhas : entradas)[k] = c.el.value;
+    rotulos[k] = c.rotulo;
+    if (!c.lista) validarCampo(k);
+  }
+  const bit = rotuloBitola();
+  const r = py("calcular", perfil, e.esforco, JSON.stringify(entradas), JSON.stringify(escolhas), !!e.b1);
+  if (r.invalidos){ modal("Dados inválidos", "Corrija os campos antes de calcular:\n\n" + r.invalidos.join("\n"));
+                    status(r.invalidos.length + " campo(s) inválido(s) — cálculo não realizado", "danger"); return; }
+  if (r.erro_norma){ modal("Verificação não realizada", r.erro_norma); status("Verificação não realizada", "danger"); return; }
+  if (r.erro){ modal("Erro no cálculo", r.erro); status("Erro no cálculo", "danger"); return; }
+
+  const reg = {hora: new Date().toLocaleTimeString("pt-BR"), data: new Date().toLocaleDateString("pt-BR"),
+               perfil, esforco: e.esforco, bitola: bit, taxa: r.taxa, status: r.status, log: r.log,
+               entradas: {...escolhas, ...entradas}, rotulos};
+  historico.push(reg);
+  exibir(reg);
+  atualizarHistorico();
+  if (window.innerWidth <= 900) document.querySelector(".abas").scrollIntoView({behavior: "smooth"});
+  let msg = `Cálculo concluído — Taxa de uso: ${r.taxa.toFixed(3)} — ${r.status}`, cor = r.status === "OK" ? "success" : "danger";
+  if (r.aviso_fy){
+    cor = "warning"; msg += " — ⚠ fy acima de 450 MPa (fora da NBR 8800:2024)";
+    if (entradas.fy !== fyAvisado){ fyAvisado = entradas.fy; modal("Aço fora do campo de aplicação", r.aviso_fy.replaceAll("⚠ ATENÇÃO: ", "").replaceAll("⚠ ", "")); }
+  }
+  status(msg, cor);
+}
+
+const esc = s => String(s).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+function exibir(reg){
+  const linhas = [];
+  linhas.push(`<span class="t">SteelCalc ${esc(INFO.versao)} (web) · NBR 8800:2024\n${reg.data}   ${reg.hora}\nPerfil: ${esc(reg.perfil)}   |   Verificação: ${esc(reg.esforco)}</span>`);
+  linhas.push(`<span class="${reg.bitola.includes("alterado") ? "aviso" : ""}">Seção: ${esc(reg.bitola)}</span>`);
+  linhas.push(`<span class="sep">${"═".repeat(55)}</span>\n`);
+  for (const l of reg.log.split("\n")){
+    let c = "";
+    if (l.includes("OK ✓") || l.includes("APROVADO")) c = "ok";
+    else if (l.includes("NOK ✗") || l.includes("REPROVADO")) c = "nok";
+    else if (l.includes("⚠") || l.includes("ATENÇÃO")) c = "aviso";
+    else if (l.includes("─") || l.includes("═")) c = "sep";
+    linhas.push(c ? `<span class="${c}">${esc(l)}</span>` : esc(l));
+  }
+  document.getElementById("relatorio").innerHTML = linhas.join("\n");
+  abrirAba("abaRel");
+}
+
+// ======================================================================
+// Histórico, gráfico e exportações
+// ======================================================================
+function atualizarHistorico(){
+  const tb = document.getElementById("tbHist");
+  tb.innerHTML = historico.map((r, i) =>
+    `<tr class="${r.status === "OK" ? "ok" : "nok"}" data-i="${i}"><td>${i+1}</td><td>${r.hora}</td><td>${esc(r.perfil)}</td>
+     <td>${esc(r.esforco)}</td><td>${esc(r.bitola)}</td><td>${r.taxa.toFixed(3)}</td><td class="st">${r.status}</td></tr>`).join("");
+  tb.querySelectorAll("tr").forEach(tr => tr.onclick = () => exibir(historico[+tr.dataset.i]));
+  desenharGrafico();
+}
+function limparHistorico(){
+  if (!historico.length || !confirm("Apagar todos os cálculos da sessão?")) return;
+  historico.length = 0; atualizarHistorico(); status("Histórico limpo");
+}
+function desenharGrafico(){
+  const g = document.getElementById("grafico");
+  if (!historico.length){ g.innerHTML = '<div id="vazio">Nenhum cálculo ainda.</div>'; return; }
+  const n = historico.length, W = Math.max(420, n * 56), H = 300, m = {l:46, r:12, t:24, b:70};
+  const maxT = Math.max(1.2, ...historico.map(r => r.taxa)) * 1.08;
+  const y = t => m.t + (H - m.t - m.b) * (1 - t / maxT), bw = (W - m.l - m.r) / n;
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;font-family:var(--fonte)">`;
+  for (let t = 0; t <= maxT; t += 0.25) s += `<line x1="${m.l}" x2="${W-m.r}" y1="${y(t)}" y2="${y(t)}" stroke="#eee"/><text x="${m.l-6}" y="${y(t)+4}" font-size="11" text-anchor="end" fill="#666">${t.toFixed(2)}</text>`;
+  historico.forEach((r, i) => {
+    const x = m.l + i * bw + bw * 0.18, w = bw * 0.64, cor = r.status === "OK" ? "#27AE60" : "#E74C3C";
+    s += `<rect x="${x}" y="${y(r.taxa)}" width="${w}" height="${y(0) - y(r.taxa)}" fill="${cor}" rx="3"><title>${esc(r.bitola)} — ${r.taxa.toFixed(3)}</title></rect>`;
+    s += `<text x="${x + w/2}" y="${y(r.taxa) - 5}" font-size="11" text-anchor="middle">${r.taxa.toFixed(2)}</text>`;
+    s += `<text x="${x + w/2}" y="${y(0) + 14}" font-size="11" text-anchor="middle">#${i+1}</text>`;
+    s += `<text x="${x + w/2}" y="${y(0) + 28}" font-size="9.5" text-anchor="middle" fill="#666">${esc(r.esforco.replace(/^\d\.\s*/, "").slice(0, 12))}</text>`;
+  });
+  s += `<line x1="${m.l}" x2="${W-m.r}" y1="${y(1)}" y2="${y(1)}" stroke="#E74C3C" stroke-dasharray="6 4"/><text x="${W-m.r}" y="${y(1)-5}" font-size="11" text-anchor="end" fill="#E74C3C">limite = 1,0</text>`;
+  s += `<text x="${m.l}" y="14" font-size="12" font-weight="600">Taxa de aproveitamento por cálculo</text></svg>`;
+  g.innerHTML = s;
+}
+function exportarPlanilha(){
+  if (!historico.length){ modal("Planilha", "Nenhum cálculo no histórico."); return; }
+  const cel = v => '"' + String(v).replaceAll('"', '""') + '"';
+  const num = v => String(v).replace(".", ",");
+  const lin = [["#","Data","Hora","Perfil","Verificação","Seção","Taxa de uso","Status"].map(cel).join(";")];
+  historico.forEach((r, i) => lin.push([i+1, r.data, r.hora, r.perfil, r.esforco, r.bitola, num(r.taxa.toFixed(4)), r.status].map((v, j) => j === 6 ? v : cel(v)).join(";")));
+  lin.push(""); lin.push(cel("Dados de entrada de cada cálculo"));
+  historico.forEach((r, i) => { lin.push(cel(`Cálculo ${i+1} — ${r.perfil} — ${r.esforco}`));
+    for (const [k, v] of Object.entries(r.entradas)) lin.push([cel(r.rotulos[k] || k), cel(v)].join(";")); });
+  const blob = new Blob(["﻿" + lin.join("\r\n")], {type: "text/csv;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "SteelCalc_historico.csv"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  status("Planilha exportada (abre no Excel)");
+}
+function imprimirMemorial(){
+  if (!historico.length){ modal("Memorial", "Nenhum cálculo no histórico."); return; }
+  let h = `<h1>SteelCalc ${esc(INFO.versao)} (web) — Memorial de cálculo</h1>
+    <p>ABNT NBR 8800:2024 · ${new Date().toLocaleString("pt-BR")} · ${historico.length} cálculo(s)</p>
+    <table><thead><tr><th>#</th><th>Perfil</th><th>Verificação</th><th>Seção</th><th>Taxa</th><th>Status</th></tr></thead><tbody>` +
+    historico.map((r, i) => `<tr><td>${i+1}</td><td>${esc(r.perfil)}</td><td>${esc(r.esforco)}</td><td>${esc(r.bitola)}</td><td>${r.taxa.toFixed(3)}</td><td>${r.status}</td></tr>`).join("") + "</tbody></table>";
+  historico.forEach((r, i) => {
+    h += `<div class="calc"><h2>Cálculo ${i+1} — ${esc(r.perfil)} — ${esc(r.esforco)}</h2>
+      <p>Seção: ${esc(r.bitola)} · ${r.data} ${r.hora} · Taxa de uso: ${r.taxa.toFixed(3)} (${r.status})</p>
+      <table>${Object.entries(r.entradas).map(([k, v]) => `<tr><td>${esc(r.rotulos[k] || k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>
+      <pre>${esc(r.log)}</pre></div>`;
+  });
+  h += `<p style="font-size:10px;color:#777">Gerado pelo SteelCalc (UFC Campus Crateús). Ferramenta de verificação de barras isoladas; a responsabilidade pelo projeto é do projetista.</p>`;
+  document.getElementById("memorial").innerHTML = h;
+  window.print();
+}
+
+// ======================================================================
+// Desenho da seção (SVG; mesma lógica do desktop)
+// ======================================================================
+function g(k, def){ const c = campos[k]; if (c && !c.lista){ const v = parseFloat(c.el.value.replace(",", ".")); if (isFinite(v) && v > 0) return v; } return def; }
+function desenhar(){
+  const box = document.getElementById("desenho");
+  if (!perfil){ box.innerHTML = ""; return; }
+  const W = 400, H = 400, cx = W/2 - 25, cy = H/2;
+  let d, bf, tf, tw, larg;
+  if (perfil.includes("Dupla")){ d = g("b", 7.62); bf = d; tf = tw = g("t", d*0.08); larg = 2*bf; }
+  else if (perfil.includes("Simples")){ d = g("b1", 10); bf = g("b2", d); tf = tw = g("t", d*0.1); larg = bf; }
+  else if (perfil.includes("Tubo")){ d = g("D", 20); bf = d; tf = tw = g("t", d*0.05); larg = d; }
+  else { d = g("d", 20); bf = g("bf", d*0.6); tf = g("tf", d*0.05); tw = g("tw", d*0.03); larg = bf; }
+  const sc = Math.min(W*0.62/Math.max(d, larg), (W-145)/larg, (H-90)/d);
+  const dp = d*sc, bp = bf*sc, tfp = Math.max(tf*sc*1.5, 3), twp = Math.max(tw*sc*1.5, 2);
+  const F = 'fill="#4A90D9" stroke="#1A5276" stroke-width="1.5"', DIM = "#E74C3C";
+  let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI,Arial" font-size="15" font-weight="700">
+    <defs><marker id="seta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${DIM}"/></marker></defs>
+    <line x1="${cx-bp*0.7}" y1="${cy}" x2="${cx+bp*0.7}" y2="${cy}" stroke="#B0BEC5" stroke-dasharray="6 3"/>
+    <line x1="${cx}" y1="${cy-dp*0.7}" x2="${cx}" y2="${cy+dp*0.7}" stroke="#B0BEC5" stroke-dasharray="6 3"/>`;
+  const rect = (x1, y1, x2, y2, f = F) => `<rect x="${Math.min(x1,x2)}" y="${Math.min(y1,y2)}" width="${Math.abs(x2-x1)}" height="${Math.abs(y2-y1)}" ${f}/>`;
+  const cotaH = (x1, x2, y, t, off = 24) => `<line x1="${x1}" y1="${y-off}" x2="${x2}" y2="${y-off}" stroke="${DIM}" marker-start="url(#seta)" marker-end="url(#seta)"/>
+    <line x1="${x1}" y1="${y}" x2="${x1}" y2="${y-off-4}" stroke="${DIM}" stroke-dasharray="3 3"/><line x1="${x2}" y1="${y}" x2="${x2}" y2="${y-off-4}" stroke="${DIM}" stroke-dasharray="3 3"/>
+    <text x="${(x1+x2)/2}" y="${y-off-8}" text-anchor="middle" fill="${DIM}">${t}</text>`;
+  const cotaV = (x, y1, y2, t, off = 28) => `<line x1="${x+off}" y1="${y1}" x2="${x+off}" y2="${y2}" stroke="${DIM}" marker-start="url(#seta)" marker-end="url(#seta)"/>
+    <line x1="${x}" y1="${y1}" x2="${x+off+4}" y2="${y1}" stroke="${DIM}" stroke-dasharray="3 3"/><line x1="${x}" y1="${y2}" x2="${x+off+4}" y2="${y2}" stroke="${DIM}" stroke-dasharray="3 3"/>
+    <text x="${x+off+8}" y="${(y1+y2)/2+4}" fill="${DIM}">${t}</text>`;
+  const f1 = v => v.toFixed(1);
+  if (perfil.includes("I/H")){
+    s += rect(cx-bp/2, cy-dp/2, cx+bp/2, cy-dp/2+tfp) + rect(cx-twp/2, cy-dp/2+tfp, cx+twp/2, cy+dp/2-tfp) + rect(cx-bp/2, cy+dp/2-tfp, cx+bp/2, cy+dp/2);
+    s += cotaV(cx+bp/2, cy-dp/2, cy+dp/2, "d=" + f1(d)) + cotaH(cx-bp/2, cx+bp/2, cy-dp/2, "bf=" + f1(bf));
+  } else if (perfil.includes("Perfil U")){
+    s += rect(cx-bp/2, cy-dp/2, cx+bp/2, cy-dp/2+tfp) + rect(cx-bp/2, cy-dp/2, cx-bp/2+twp, cy+dp/2) + rect(cx-bp/2, cy+dp/2-tfp, cx+bp/2, cy+dp/2);
+    s += cotaV(cx+bp/2, cy-dp/2, cy+dp/2, "d=" + f1(d)) + cotaH(cx-bp/2, cx+bp/2, cy-dp/2, "bf=" + f1(bf));
+  } else if (perfil.includes("Tubo")){
+    const r = dp/2, tp = Math.max(twp, 4);
+    s += `<circle cx="${cx}" cy="${cy}" r="${r}" ${F}/><circle cx="${cx}" cy="${cy}" r="${Math.max(r-tp, 1)}" fill="#fff" stroke="#1A5276"/>`;
+    s += cotaH(cx-r, cx+r, cy-r, "D=" + f1(d));
+  } else if (perfil.includes("Simples")){
+    const b2 = g("b2", d), b2p = b2*sc;
+    s += rect(cx-dp/2, cy-dp/2, cx-dp/2+twp, cy+dp/2) + rect(cx-dp/2, cy+dp/2-twp, cx-dp/2+b2p, cy+dp/2);
+    s += cotaV(cx-dp/2, cy-dp/2, cy+dp/2, "b1=" + f1(d)) + cotaH(cx-dp/2, cx-dp/2+b2p, cy+dp/2, "b2=" + f1(b2), 34);
+  } else if (perfil.includes("Dupla")){
+    const gap = g("gap", 1)*sc*0.5;
+    for (const sg of [-1, 1]){ const ox = sg*(twp/2 + gap);
+      s += rect(cx+ox, cy-dp/2, cx+ox+sg*twp, cy+dp/2) + rect(cx+ox, cy+dp/2-twp, cx+ox+sg*bp, cy+dp/2); }
+    s += cotaV(cx+bp, cy-dp/2, cy+dp/2, "b=" + f1(d));
+  }
+  box.innerHTML = s + "</svg>";
+}
+
+// ======================================================================
+// Interface: abas, divisórias, status, avisos
+// ======================================================================
+function abrirAba(id){
+  document.querySelectorAll(".aba").forEach(a => a.classList.toggle("oculto", a.id !== id));
+  document.querySelectorAll(".abas button").forEach(b => b.classList.toggle("ativa", b.dataset.aba === id));
+}
+document.querySelectorAll(".abas button").forEach(b => b.onclick = () => abrirAba(b.dataset.aba));
+
+// divisórias arrastáveis entre os três painéis
+document.querySelectorAll(".divisor").forEach(dv => {
+  dv.addEventListener("pointerdown", ev => {
+    const box = document.getElementById("paineis"), r = box.getBoundingClientRect(), i = dv.dataset.i;
+    dv.setPointerCapture(ev.pointerId);
+    const mover = e => {
+      const css = getComputedStyle(box);
+      const c1 = parseFloat(css.getPropertyValue("--c1")) || 34;
+      const pct = (e.clientX - r.left) / r.width * 100;
+      if (i === "1") box.style.setProperty("--c1", Math.min(Math.max(pct, 20), 60) + "%");
+      else box.style.setProperty("--c2", Math.min(Math.max(pct - c1, 10), 50) + "%");
+    };
+    dv.addEventListener("pointermove", mover);
+    dv.addEventListener("pointerup", () => dv.removeEventListener("pointermove", mover), {once: true});
+  });
+});
+
+function status(msg, cor = ""){
+  const s = document.getElementById("status");
+  s.className = "status " + cor;
+  document.getElementById("statusMsg").textContent = msg;
+}
+setInterval(() => { document.getElementById("relogio").textContent = new Date().toLocaleString("pt-BR"); }, 1000);
+function modal(t, txt){ document.getElementById("modalTit").textContent = t; document.getElementById("modalTxt").textContent = txt; document.getElementById("modal").classList.remove("oculto"); }
+function fecharModal(){ document.getElementById("modal").classList.add("oculto"); }
+document.addEventListener("keydown", ev => { if (ev.key === "Escape" || (ev.key === "Enter" && !document.getElementById("modal").classList.contains("oculto"))) fecharModal(); });
+
+iniciar();
+</script>
+</body>
+</html>
